@@ -556,6 +556,7 @@
   .leaderboard-col {
     border: 1px solid var(--green-dim);
     padding: 6px 10px;
+    min-width: 0;
   }
   .leaderboard-title {
     font-size: 11px;
@@ -573,9 +574,20 @@
     padding: 2px 0;
   }
   .lb-rank { color: var(--green-dim); width: 14px; flex-shrink: 0; }
-  .lb-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--green); }
+  .lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--green); }
   .lb-score { font-weight: bold; flex-shrink: 0; }
   .lb-empty { font-size: 11px; color: var(--green-dim); padding: 4px 0; }
+
+  .leaderboard-col-bad { border-color: #ff2200; }
+  .leaderboard-title-bad {
+    color: #ff2200;
+    text-shadow: 0 0 6px #ff2200;
+    border-bottom-color: #ff2200;
+  }
+  .leaderboard-col-bad .lb-row { color: #ff2200; }
+  .leaderboard-col-bad .lb-rank { color: #aa2200; }
+  .leaderboard-col-bad .lb-title { color: #ff2200; text-shadow: 0 0 3px #ff2200; }
+  .leaderboard-col-bad .lb-empty { color: #aa2200; }
   .grade-opt.selected { background: var(--green); color: #000; border-color: var(--green-hi); font-weight: bold; }
   .grade-opt.selected.sel-A { background: #00ff00; border-color: #00ff00; color: #000; }
   .grade-opt.selected.sel-B { background: #88ff00; border-color: #88ff00; color: #000; }
@@ -595,10 +607,20 @@
     align-items: baseline;
     gap: 16px;
     flex-wrap: wrap;
+    min-width: 0;
   }
-  .verdict-label { font-size: 11px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.15em; }
-  .verdict-grade { font-size: 2.2rem; font-weight: bold; letter-spacing: 0.05em; text-shadow: 0 0 16px currentColor; }
-  .verdict-breakdown { font-size: 11px; color: var(--green-dim); margin-left: auto; line-height: 1.8; }
+  .verdict-label { font-size: 11px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.15em; flex-shrink: 0; }
+  .verdict-grade { font-size: 2.2rem; font-weight: bold; letter-spacing: 0.05em; text-shadow: 0 0 16px currentColor; flex-shrink: 0; }
+  .verdict-breakdown {
+    font-size: 11px;
+    color: var(--green-dim);
+    margin-left: auto;
+    line-height: 1.8;
+    min-width: 0;
+    flex: 1 1 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
 
   .group-divider { font-size: 11px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.15em; margin: 14px 0 8px; border-top: 1px dashed var(--green-dim); padding-top: 8px; }
   .you-row { background: rgba(0,170,0,0.08); padding: 6px; margin: -6px -6px 10px; }
@@ -713,8 +735,8 @@
     <div class="leaderboard-title">TOP 5</div>
     <div id="topFive"></div>
   </div>
-  <div class="leaderboard-col">
-    <div class="leaderboard-title">BOTTOM 5</div>
+  <div class="leaderboard-col leaderboard-col-bad">
+    <div class="leaderboard-title leaderboard-title-bad">BOTTOM 5</div>
     <div id="bottomFive"></div>
   </div>
 </div>
@@ -1550,10 +1572,10 @@ function renderModalRows() {
         <div class="member-grade-row-body">
           <div class="you-input-wrap">
             <div class="grade-select-row" id="opts-you">
-              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="grade-number-input" id="scoreInput"
+              <input type="text" enterkeyhint="done" maxlength="3" class="grade-number-input" id="scoreInput"
                 value="${numericVal}" placeholder="INPUT"
                 oninput="sanitizeScoreInput(this)"
-                onkeydown="if(event.key==='Enter'){submitScore();}">
+                onkeydown="if(event.key==='Enter'){event.preventDefault();submitScore();}">
               <button class="grade-opt log-score-btn" onclick="submitScore()">LOG SCORE</button>
               <button class="grade-opt ${dnrSel}" onclick="handleMyGrade('DNR')">DNR</button>
               <button class="grade-opt ${idkSel}" onclick="handleMyGrade('IDK')">IDK</button>
@@ -1594,7 +1616,7 @@ function renderModalRows() {
   document.getElementById('verdictGrade').className = `verdict-grade ${gradeClass(avg)}`;
   const breakdown = Object.keys(gradesMap).filter(id => gradesMap[id]).map(id => {
     const nm = id === myId ? (myName || 'You') : displayName(id);
-    return `${nm.toUpperCase().slice(0,8)}: ${gradesMap[id]}`;
+    return `${nm.toUpperCase()}: ${gradesMap[id]}`;
   }).join('  ');
   document.getElementById('verdictBreakdown').textContent = breakdown;
 }

@@ -546,50 +546,6 @@
   .grade-opt-caption { font-size: 9px; color: var(--green-dim); letter-spacing: 0.03em; }
   .grade-scale-caption { font-size: 9px; color: var(--green-dim); letter-spacing: 0.02em; line-height: 1.5; }
 
-  #leaderboard {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--green-dim);
-  }
-  .leaderboard-col {
-    border: 1px solid var(--green-dim);
-    padding: 6px 10px;
-    min-width: 0;
-  }
-  .leaderboard-title {
-    font-size: 11px;
-    color: var(--green-hi);
-    letter-spacing: 0.15em;
-    margin-bottom: 4px;
-    border-bottom: 1px dashed var(--green-dim);
-    padding-bottom: 3px;
-  }
-  .lb-row {
-    padding: 5px 0;
-    border-bottom: 1px dotted rgba(0,170,0,0.25);
-  }
-  .lb-row:last-child { border-bottom: none; }
-  .lb-title {
-    font-size: 11px;
-    color: var(--green);
-    white-space: normal;
-    word-break: break-word;
-    line-height: 1.35;
-  }
-  .lb-score { font-weight: bold; font-size: 12px; text-align: right; margin-top: 2px; }
-  .lb-empty { font-size: 11px; color: var(--green-dim); padding: 4px 0; }
-
-  .leaderboard-col-bad { border-color: #ff2200; }
-  .leaderboard-title-bad {
-    color: #ff2200;
-    text-shadow: 0 0 6px #ff2200;
-    border-bottom-color: #ff2200;
-  }
-  .leaderboard-col-bad .lb-row { border-bottom-color: rgba(255,34,0,0.25); }
-  .leaderboard-col-bad .lb-title { color: #ff2200; text-shadow: 0 0 3px #ff2200; }
-  .leaderboard-col-bad .lb-empty { color: #aa2200; }
   .grade-opt.selected { background: var(--green); color: #000; border-color: var(--green-hi); font-weight: bold; }
   .grade-opt.selected.sel-A { background: #00ff00; border-color: #00ff00; color: #000; }
   .grade-opt.selected.sel-B { background: #88ff00; border-color: #88ff00; color: #000; }
@@ -729,17 +685,6 @@
       <div>VOLUMES: <span id="statTotal">0</span></div>
       <div>YOU'VE RATED: <span id="statGraded">0</span></div>
     </div>
-  </div>
-</div>
-
-<div id="leaderboard">
-  <div class="leaderboard-col">
-    <div class="leaderboard-title">TOP 5</div>
-    <div id="topFive"></div>
-  </div>
-  <div class="leaderboard-col leaderboard-col-bad">
-    <div class="leaderboard-title leaderboard-title-bad">BOTTOM 5</div>
-    <div id="bottomFive"></div>
   </div>
 </div>
 
@@ -1275,7 +1220,7 @@ let myId = null;
 let myName = '';
 let ratingsCache = {};
 let activeFilter = 'all';
-let sortByScore = false;
+let sortByScore = 'off'; // 'off' | 'desc' | 'asc'
 let currentIdx = null;
 
 function waitForFirebase() {
@@ -1443,33 +1388,12 @@ function setFilter(f, el) {
 }
 
 function toggleSortByScore(el) {
-  sortByScore = !sortByScore;
-  el.classList.toggle('active', sortByScore);
+  sortByScore = sortByScore === 'off' ? 'desc' : (sortByScore === 'desc' ? 'asc' : 'off');
+  el.classList.toggle('active', sortByScore !== 'off');
+  el.textContent = sortByScore === 'desc' ? 'SORT: HIGHEST \u25BC'
+    : sortByScore === 'asc' ? 'SORT: LOWEST \u25B2'
+    : 'SORT BY SCORE';
   renderList();
-}
-
-function renderLeaderboard() {
-  const graded = BOOKS
-    .map(b => ({ title: b.title, avgStr: getAvgGrade(b.title) }))
-    .filter(b => b.avgStr !== null);
-
-  const top5 = [...graded].sort((a, b) => Number(b.avgStr) - Number(a.avgStr)).slice(0, 5);
-  const bottom5 = [...graded].sort((a, b) => Number(a.avgStr) - Number(b.avgStr)).slice(0, 5);
-
-  const rowHtml = (b, i) => `
-    <div class="lb-row">
-      <div class="lb-title">${i + 1}. ${b.title}</div>
-      <div class="lb-score ${gradeClass(b.avgStr)}">${b.avgStr}</div>
-    </div>
-  `;
-
-  document.getElementById('topFive').innerHTML = top5.length
-    ? top5.map(rowHtml).join('')
-    : '<div class="lb-empty">NO RATINGS YET</div>';
-
-  document.getElementById('bottomFive').innerHTML = bottom5.length
-    ? bottom5.map(rowHtml).join('')
-    : '<div class="lb-empty">NO RATINGS YET</div>';
 }
 
 function renderList() {
@@ -1478,7 +1402,6 @@ function renderList() {
   const empty = document.getElementById('emptyState');
   list.innerHTML = '';
 
-  renderLeaderboard();
   let visible = BOOKS.filter(b => {
     if (q && !b.title.toLowerCase().includes(q) && !b.author.toLowerCase().includes(q)) return false;
     const mine = myId ? getGrade(b.title, myId) : null;
@@ -1487,17 +1410,19 @@ function renderList() {
     return true;
   });
 
-  if (sortByScore) {
+  if (sortByScore !== 'off') {
     visible = visible
       .filter(b => getAvgGrade(b.title) !== null)
-      .sort((a, b) => Number(getAvgGrade(b.title)) - Number(getAvgGrade(a.title)));
+      .sort((a, b) => sortByScore === 'desc'
+        ? Number(getAvgGrade(b.title)) - Number(getAvgGrade(a.title))
+        : Number(getAvgGrade(a.title)) - Number(getAvgGrade(b.title)));
   }
 
   if (!visible.length) { empty.style.display = 'block'; updateStats(); return; }
   empty.style.display = 'none';
 
   visible.forEach((b, i) => {
-    const idx = sortByScore ? (i + 1) : (BOOKS.indexOf(b) + 1);
+    const idx = sortByScore !== 'off' ? (i + 1) : (BOOKS.indexOf(b) + 1);
     const avg = getAvgGrade(b.title);
     const rc = getRatedCount(b.title);
     const gc = gradeClass(avg);

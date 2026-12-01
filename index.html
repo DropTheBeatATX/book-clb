@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>BOOKCLB.EXE</title>
 
 <!-- PWA: lets this install like an app on phones -->
@@ -146,7 +146,7 @@
     border-bottom: 1px solid var(--green-dim);
     color: var(--green-hi);
     font-family: 'Share Tech Mono', monospace;
-    font-size: 13px;
+    font-size: 16px;
     width: 220px;
     outline: none;
     caret-color: var(--green-hi);
@@ -226,6 +226,75 @@
   .grade-DNR { color: #666666; }
   .grade-IDK { color: #8888aa; }
   .grade-none { color: var(--green-dim); }
+
+  /* SCORE FLASH */
+  #scoreFlash {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: #000;
+    overflow: hidden;
+  }
+  #scoreFlash.active { display: flex; }
+  #scoreFlash::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255,255,255,0.06) 0px,
+      rgba(255,255,255,0.06) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode: overlay;
+    z-index: 1;
+  }
+  .flash-bg {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  #scoreFlash.active .flash-bg {
+    animation: flashPulse 0.5s steps(1) 2;
+  }
+  @keyframes flashPulse {
+    0%   { opacity: 0.55; }
+    50%  { opacity: 0.08; }
+    100% { opacity: 0.38; }
+  }
+  .flash-text {
+    position: relative;
+    z-index: 2;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(20px, 6vw, 34px);
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    text-align: center;
+    padding: 0 24px;
+  }
+  #scoreFlash.active .flash-text {
+    animation: glitchShift 0.12s steps(2) 6;
+  }
+  @keyframes glitchShift {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-3px, 2px); }
+    50%  { transform: translate(3px, -2px); }
+    75%  { transform: translate(-2px, -1px); }
+    100% { transform: translate(0,0); }
+  }
+
+  .log-score-btn {
+    background: var(--green);
+    color: #000;
+    font-weight: bold;
+    border-color: var(--green-hi);
+  }
+  .log-score-btn:hover { background: var(--green-hi); }
 
   /* NAME GATE */
   #nameGateOverlay {
@@ -466,7 +535,7 @@
     border: 1px solid var(--green);
     color: var(--green-hi);
     font-family: 'Share Tech Mono', monospace;
-    font-size: 13px;
+    font-size: 16px;
     font-weight: bold;
     padding: 3px 6px;
     width: 80px;
@@ -606,6 +675,11 @@
 
 </head>
 <body>
+
+<div id="scoreFlash">
+  <div class="flash-bg" id="scoreFlashBg"></div>
+  <div class="flash-text" id="scoreFlashText"></div>
+</div>
 
 <div id="nameGateOverlay">
   <div id="nameGateBox">
@@ -1476,10 +1550,11 @@ function renderModalRows() {
         <div class="member-grade-row-body">
           <div class="you-input-wrap">
             <div class="grade-select-row" id="opts-you">
-              <input type="number" min="50" max="100" step="1" maxlength="3" class="grade-number-input" id="scoreInput"
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="grade-number-input" id="scoreInput"
                 value="${numericVal}" placeholder="INPUT"
                 oninput="sanitizeScoreInput(this)"
-                onchange="handleMyScoreInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+                onkeydown="if(event.key==='Enter'){submitScore();}">
+              <button class="grade-opt log-score-btn" onclick="submitScore()">LOG SCORE</button>
               <button class="grade-opt ${dnrSel}" onclick="handleMyGrade('DNR')">DNR</button>
               <button class="grade-opt ${idkSel}" onclick="handleMyGrade('IDK')">IDK</button>
             </div>
@@ -1559,16 +1634,63 @@ function sanitizeScoreInput(el) {
   el.value = v;
 }
 
-function handleMyScoreInput(raw) {
+function submitScore() {
   if (!myId) return;
-  if (raw === '' || raw === null || raw === undefined) {
-    applyMyScore(null);
-    return;
-  }
+  const input = document.getElementById('scoreInput');
+  const raw = input.value;
+  if (raw === '' || raw === null || raw === undefined) return;
   let n = Math.round(Number(raw));
-  if (isNaN(n)) { renderModalRows(); return; }
+  if (isNaN(n)) return;
   n = Math.max(50, Math.min(100, n));
+  input.value = String(n);
   applyMyScore(String(n));
+  playScoreFlash(n);
+}
+
+const SCORE_TIERS = [
+  { min: 95, label: 'PERFECT',   color: '#ffffff', glow: '#00ff00' },
+  { min: 85, label: 'VERY GOOD', color: '#00ff00', glow: '#00ff00' },
+  { min: 75, label: 'GOOD',      color: '#88ff00', glow: '#88ff00' },
+  { min: 65, label: 'AVERAGE',   color: '#ffdd00', glow: '#ffdd00' },
+  { min: 55, label: 'BAD',       color: '#ff8800', glow: '#ff8800' },
+  { min: 0,  label: 'TERRIBLE',  color: '#ff2200', glow: '#ff2200' }
+];
+function tierForScore(score) {
+  const n = Number(score);
+  for (const t of SCORE_TIERS) { if (n >= t.min) return t; }
+  return SCORE_TIERS[SCORE_TIERS.length - 1];
+}
+
+let _flashTimer = null;
+let _flashTypeIv = null;
+function playScoreFlash(score) {
+  const tier = tierForScore(score);
+  const overlay = document.getElementById('scoreFlash');
+  const bg = document.getElementById('scoreFlashBg');
+  const textEl = document.getElementById('scoreFlashText');
+  if (!overlay || !bg || !textEl) return;
+
+  if (_flashTimer) clearTimeout(_flashTimer);
+  if (_flashTypeIv) clearInterval(_flashTypeIv);
+  overlay.classList.remove('active');
+  void overlay.offsetWidth;
+
+  bg.style.background = tier.color;
+  textEl.style.color = tier.color;
+  textEl.style.textShadow = `0 0 12px ${tier.glow}`;
+  textEl.textContent = '';
+  overlay.classList.add('active');
+
+  const full = `RATING LOGGED: ${tier.label}.`;
+  let i = 0;
+  _flashTypeIv = setInterval(() => {
+    i++;
+    textEl.textContent = full.slice(0, i) + (i < full.length ? '_' : '');
+    if (i >= full.length) {
+      clearInterval(_flashTypeIv);
+      _flashTimer = setTimeout(() => { overlay.classList.remove('active'); }, 550);
+    }
+  }, 28);
 }
 
 function handleOverlayClick(e) { if (e.target === document.getElementById('overlay')) closeModal(); }

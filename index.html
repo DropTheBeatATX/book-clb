@@ -567,15 +567,18 @@
     padding-bottom: 3px;
   }
   .lb-row {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    font-size: 11px;
-    padding: 2px 0;
+    padding: 5px 0;
+    border-bottom: 1px dotted rgba(0,170,0,0.25);
   }
-  .lb-rank { color: var(--green-dim); width: 14px; flex-shrink: 0; }
-  .lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--green); }
-  .lb-score { font-weight: bold; flex-shrink: 0; }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-title {
+    font-size: 11px;
+    color: var(--green);
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .lb-score { font-weight: bold; font-size: 12px; text-align: right; margin-top: 2px; }
   .lb-empty { font-size: 11px; color: var(--green-dim); padding: 4px 0; }
 
   .leaderboard-col-bad { border-color: #ff2200; }
@@ -584,8 +587,7 @@
     text-shadow: 0 0 6px #ff2200;
     border-bottom-color: #ff2200;
   }
-  .leaderboard-col-bad .lb-row { color: #ff2200; }
-  .leaderboard-col-bad .lb-rank { color: #aa2200; }
+  .leaderboard-col-bad .lb-row { border-bottom-color: rgba(255,34,0,0.25); }
   .leaderboard-col-bad .lb-title { color: #ff2200; text-shadow: 0 0 3px #ff2200; }
   .leaderboard-col-bad .lb-empty { color: #aa2200; }
   .grade-opt.selected { background: var(--green); color: #000; border-color: var(--green-hi); font-weight: bold; }
@@ -1456,9 +1458,8 @@ function renderLeaderboard() {
 
   const rowHtml = (b, i) => `
     <div class="lb-row">
-      <span class="lb-rank">${i + 1}.</span>
-      <span class="lb-title">${b.title}</span>
-      <span class="lb-score ${gradeClass(b.avgStr)}">${b.avgStr}</span>
+      <div class="lb-title">${i + 1}. ${b.title}</div>
+      <div class="lb-score ${gradeClass(b.avgStr)}">${b.avgStr}</div>
     </div>
   `;
 

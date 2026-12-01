@@ -261,7 +261,7 @@
     margin-bottom: 18px;
     line-height: 1.5;
   }
-  #nameGateInput {
+  #codeInput {
     width: 100%;
     background: #000;
     border: 1px solid var(--green);
@@ -270,10 +270,17 @@
     font-size: 16px;
     text-align: center;
     padding: 8px;
-    margin-bottom: 14px;
-    text-transform: uppercase;
+    margin-bottom: 8px;
+    letter-spacing: 0.2em;
   }
-  #nameGateInput:focus { outline: none; box-shadow: 0 0 6px var(--green); }
+  #codeInput:focus { outline: none; box-shadow: 0 0 6px var(--green); }
+  .code-error {
+    font-size: 11px;
+    color: var(--amber);
+    min-height: 14px;
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+  }
   #nameGateBtn {
     width: 100%;
     background: var(--green);
@@ -285,8 +292,41 @@
     letter-spacing: 0.1em;
     padding: 9px;
     cursor: pointer;
+    margin-bottom: 10px;
   }
   #nameGateBtn:hover { background: var(--green-hi); }
+
+  .roster-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .roster-btn {
+    background: #000;
+    border: 1px solid var(--green);
+    color: var(--green-hi);
+    font-family: 'Share Tech Mono', monospace;
+    font-weight: bold;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    padding: 12px 6px;
+    cursor: pointer;
+  }
+  .roster-btn:hover { background: var(--green); color: #000; }
+  .roster-back {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--green-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    padding: 6px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .roster-back:hover { color: var(--green-hi); }
 
   /* MODAL */
   #overlay {
@@ -383,14 +423,25 @@
   hr.modal-divider { border: none; border-top: 1px solid var(--green-dim); margin: 12px 0; }
 
   .member-grade-row {
-    display: grid;
-    grid-template-columns: 90px 1fr 44px;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
-  .member-label { font-size: 12px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+  .member-label {
+    font-size: 12px;
+    color: var(--green-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: normal;
+    word-break: break-word;
+    margin-bottom: 5px;
+  }
+
+  .member-grade-row-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
 
   .grade-select-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
@@ -559,10 +610,7 @@
 <div id="nameGateOverlay">
   <div id="nameGateBox">
     <div class="nameGateTitle">WHO'S RATING?</div>
-    <div class="nameGateSub">Type your name so the club knows whose score is whose.</div>
-    <input type="text" id="nameGateInput" maxlength="30" autocomplete="off" spellcheck="false" placeholder="YOUR NAME"
-      onkeydown="if(event.key==='Enter'){submitNameGate();}">
-    <button id="nameGateBtn" onclick="submitNameGate()">ENTER</button>
+    <div id="nameGateBody"></div>
   </div>
 </div>
 
@@ -1122,10 +1170,12 @@ const BOOKS = [
   }
 ];
 
+const ROSTER = ['Christopher','Frank','Jeff','Jess','Jordan','Michael'];
+
+let myUid = null;
 let myId = null;
 let myName = '';
 let ratingsCache = {};
-let namesCache = {};
 let activeFilter = 'all';
 let sortByScore = false;
 let currentIdx = null;
@@ -1140,22 +1190,60 @@ function waitForFirebase() {
   });
 }
 
-let _nameGateResolve = null;
-function promptForName() {
+function displayName(slug) {
+  const found = ROSTER.find(n => slugify(n) === slug);
+  return found || (slug ? slug.toUpperCase() : 'MEMBER');
+}
+
+let _identityResolve = null;
+function promptForIdentity() {
   return new Promise(resolve => {
-    _nameGateResolve = resolve;
-    const overlay = document.getElementById('nameGateOverlay');
-    const input = document.getElementById('nameGateInput');
-    overlay.classList.add('open');
-    setTimeout(() => input.focus(), 50);
+    _identityResolve = resolve;
+    document.getElementById('nameGateOverlay').classList.add('open');
+    renderRosterStep();
   });
 }
-function submitNameGate() {
-  const input = document.getElementById('nameGateInput');
-  const val = input.value.trim().slice(0, 30);
-  if (!val) { input.focus(); return; }
-  document.getElementById('nameGateOverlay').classList.remove('open');
-  if (_nameGateResolve) { _nameGateResolve(val); _nameGateResolve = null; }
+
+function renderRosterStep() {
+  const body = document.getElementById('nameGateBody');
+  body.innerHTML = `
+    <div class="nameGateSub">Pick your name.</div>
+    <div class="roster-grid">
+      ${ROSTER.map(n => `<button class="roster-btn" onclick="renderCodeStep('${slugify(n)}')">${n.toUpperCase()}</button>`).join('')}
+    </div>
+  `;
+}
+
+function renderCodeStep(slug) {
+  const name = displayName(slug);
+  const body = document.getElementById('nameGateBody');
+  body.innerHTML = `
+    <div class="nameGateSub">Enter ${escapeHtml(name)}'s code.</div>
+    <input type="text" inputmode="numeric" id="codeInput" maxlength="8" autocomplete="off" spellcheck="false"
+      placeholder="CODE" onkeydown="if(event.key==='Enter'){submitCode('${slug}')}">
+    <div id="codeError" class="code-error"></div>
+    <button id="nameGateBtn" onclick="submitCode('${slug}')">CONFIRM</button>
+    <button class="roster-back" onclick="renderRosterStep()">&larr; back</button>
+  `;
+  setTimeout(() => document.getElementById('codeInput').focus(), 50);
+}
+
+async function submitCode(slug) {
+  const codeInput = document.getElementById('codeInput');
+  const errEl = document.getElementById('codeError');
+  const code = codeInput.value.trim();
+  if (!code) { codeInput.focus(); return; }
+  errEl.textContent = '';
+  const { db, doc, setDoc } = window.__fb;
+  try {
+    await setDoc(doc(db, 'claims', slug), { uid: myUid, code: code });
+    document.getElementById('nameGateOverlay').classList.remove('open');
+    if (_identityResolve) { _identityResolve(slug); _identityResolve = null; }
+  } catch (e) {
+    errEl.textContent = 'WRONG CODE. TRY AGAIN.';
+    codeInput.value = '';
+    codeInput.focus();
+  }
 }
 
 function slugify(s) {
@@ -1201,35 +1289,31 @@ async function initRealtime() {
   await waitForFirebase();
 
   if (!window.__fb) { renderList(); return; }
-  const { db, doc, setDoc, onSnapshot, collection } = window.__fb;
+  const { db, onSnapshot, collection } = window.__fb;
 
   try {
-    myId = await window.__fbReady;
-  } catch (e) { myId = null; }
+    myUid = await window.__fbReady;
+  } catch (e) { myUid = null; }
 
-  if (myId) {
-    myName = localStorage.getItem('bookclb_name') || '';
-    if (!myName) {
-      myName = await promptForName();
+  if (myUid) {
+    myId = localStorage.getItem('bookclb_identity') || null;
+    if (!myId) {
+      myId = await promptForIdentity();
     }
-    localStorage.setItem('bookclb_name', myName);
-    setDoc(doc(db, 'ratings', myId), { name: myName }, { merge: true }).catch(() => {});
+    localStorage.setItem('bookclb_identity', myId);
+    myName = displayName(myId);
 
     onSnapshot(collection(db, 'ratings'), snap => {
       const next = {};
-      const names = {};
       snap.forEach(d => {
-        const uid = d.id;
-        const data = d.data() || {};
-        names[uid] = data.name || 'MEMBER';
-        const scores = data.scores || {};
-        Object.keys(scores).forEach(slug => {
-          if (!next[slug]) next[slug] = {};
-          next[slug][uid] = scores[slug];
+        const slug = d.id;
+        const scores = (d.data() || {}).scores || {};
+        Object.keys(scores).forEach(bookSlug => {
+          if (!next[bookSlug]) next[bookSlug] = {};
+          next[bookSlug][slug] = scores[bookSlug];
         });
       });
       ratingsCache = next;
-      namesCache = names;
       renderList();
       if (currentIdx !== null) renderModalRows();
     }, err => { console.error('ratings snapshot error', err); });
@@ -1239,11 +1323,18 @@ async function initRealtime() {
   if (currentIdx !== null) renderModalRows();
 }
 
-function writeMyGrade(slug, val) {
+function writeMyGrade(bookSlug, val) {
   if (!myId || !window.__fb) return;
   const { db, doc, setDoc } = window.__fb;
-  setDoc(doc(db, 'ratings', myId), { name: myName, scores: { [slug]: val } }, { merge: true })
-    .catch(e2 => console.error('rating save failed', e2));
+  setDoc(doc(db, 'ratings', myId), { scores: { [bookSlug]: val } }, { merge: true })
+    .catch(err => {
+      console.error('rating save failed', err);
+      if (err && err.code === 'permission-denied') {
+        localStorage.removeItem('bookclb_identity');
+        alert("Couldn't save your rating on this device. Please re-enter your name and code.");
+        location.reload();
+      }
+    });
 }
 
 function setFilter(f, el) {
@@ -1375,26 +1466,28 @@ function renderModalRows() {
   if (myId) {
     notice.style.display = 'none';
     const mine = gradesMap[myId] || null;
-    const label = (myName || namesCache[myId] || 'YOU') + ' (YOU)';
+    const label = (myName || displayName(myId) || 'YOU') + ' (YOU)';
     const numericVal = (mine && mine !== 'IDK' && mine !== 'DNR') ? mine : '';
     const idkSel = mine === 'IDK' ? `selected ${selClass('IDK')}` : '';
     const dnrSel = mine === 'DNR' ? `selected ${selClass('DNR')}` : '';
     html += `
       <div class="member-grade-row you-row">
         <div class="member-label">${escapeHtml(label)}</div>
-        <div class="you-input-wrap">
-          <div class="grade-select-row" id="opts-you">
-            <input type="number" min="50" max="100" step="1" maxlength="3" class="grade-number-input" id="scoreInput"
-              value="${numericVal}" placeholder="INPUT"
-              oninput="sanitizeScoreInput(this)"
-              onchange="handleMyScoreInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
-            <button class="grade-opt ${dnrSel}" onclick="handleMyGrade('DNR')">DNR</button>
-            <button class="grade-opt ${idkSel}" onclick="handleMyGrade('IDK')">IDK</button>
+        <div class="member-grade-row-body">
+          <div class="you-input-wrap">
+            <div class="grade-select-row" id="opts-you">
+              <input type="number" min="50" max="100" step="1" maxlength="3" class="grade-number-input" id="scoreInput"
+                value="${numericVal}" placeholder="INPUT"
+                oninput="sanitizeScoreInput(this)"
+                onchange="handleMyScoreInput(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+              <button class="grade-opt ${dnrSel}" onclick="handleMyGrade('DNR')">DNR</button>
+              <button class="grade-opt ${idkSel}" onclick="handleMyGrade('IDK')">IDK</button>
+            </div>
+            <div class="grade-opt-caption">DNR = DID NOT READ &middot; IDK = CAN'T REMEMBER</div>
+            <div class="grade-scale-caption">SCALE: 100 PERFECT &middot; 90 VERY GOOD &middot; 80 GOOD &middot; 70 AVERAGE &middot; 60 BAD &middot; 50 TERRIBLE</div>
           </div>
-          <div class="grade-opt-caption">DNR = DID NOT READ &middot; IDK = CAN'T REMEMBER</div>
-          <div class="grade-scale-caption">SCALE: 100 PERFECT &middot; 90 VERY GOOD &middot; 80 GOOD &middot; 70 AVERAGE &middot; 60 BAD &middot; 50 TERRIBLE</div>
+          <div class="member-grade-display ${gradeClass(mine)}" id="disp-you">${mine || '--'}</div>
         </div>
-        <div class="member-grade-display ${gradeClass(mine)}" id="disp-you">${mine || '--'}</div>
       </div>
     `;
   } else {
@@ -1405,12 +1498,13 @@ function renderModalRows() {
     html += `<div class="group-divider">GROUP RATINGS</div>`;
     otherIds.forEach(id => {
       const g = gradesMap[id];
-      const name = namesCache[id] || 'MEMBER';
+      const name = displayName(id);
       html += `
         <div class="member-grade-row readonly-row">
           <div class="member-label">${escapeHtml(name)}</div>
-          <div></div>
-          <div class="member-grade-display ${gradeClass(g)}">${g}</div>
+          <div class="member-grade-row-body" style="justify-content:flex-end;">
+            <div class="member-grade-display ${gradeClass(g)}">${g}</div>
+          </div>
         </div>
       `;
     });
@@ -1424,7 +1518,7 @@ function renderModalRows() {
   document.getElementById('verdictGrade').textContent = avg || '--';
   document.getElementById('verdictGrade').className = `verdict-grade ${gradeClass(avg)}`;
   const breakdown = Object.keys(gradesMap).filter(id => gradesMap[id]).map(id => {
-    const nm = id === myId ? (myName || 'You') : (namesCache[id] || 'Member');
+    const nm = id === myId ? (myName || 'You') : displayName(id);
     return `${nm.toUpperCase().slice(0,8)}: ${gradesMap[id]}`;
   }).join('  ');
   document.getElementById('verdictBreakdown').textContent = breakdown;
